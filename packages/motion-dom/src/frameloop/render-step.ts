@@ -41,7 +41,13 @@ export function createRenderStep(runNextFrame: () => void): Step {
             runNextFrame()
         }
 
-        ;(running = callback)(latestFrameData)
+        running = callback
+
+        try {
+            callback(latestFrameData)
+        } catch (error) {
+            reportFrameError(error)
+        }
     }
 
     const step: Step = {
@@ -117,4 +123,22 @@ export function createRenderStep(runNextFrame: () => void): Step {
     }
 
     return step
+}
+
+/**
+ * Report an error thrown by a frame callback without interrupting the frame,
+ * the way a throwing `requestAnimationFrame` callback is reported while every
+ * other callback still runs.
+ */
+function reportFrameError(error: unknown) {
+    if (typeof reportError === "function") {
+        reportError(error)
+        return
+    }
+
+    // Outside the browser's error reporting, re-throw out of the frame so the
+    // error still surfaces as uncaught.
+    setTimeout(() => {
+        throw error
+    })
 }
