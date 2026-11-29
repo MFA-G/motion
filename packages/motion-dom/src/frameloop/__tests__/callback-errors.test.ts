@@ -80,4 +80,40 @@ describe("frame callback errors", () => {
             }, 1000)
         })
     })
+
+    it("re-throws outside the frame when reportError is unavailable", () => {
+        delete (globalThis as any).reportError
+
+        const scheduled: Array<() => void> = []
+        const originalSetTimeout = globalThis.setTimeout
+
+        ;(globalThis as any).setTimeout = (callback: () => void) => {
+            scheduled.push(callback)
+            return 0
+        }
+
+        const restore = () => {
+            ;(globalThis as any).setTimeout = originalSetTimeout
+        }
+
+        return new Promise<void>((resolve, reject) => {
+            const error = new Error("boom")
+
+            frame.read(() => {
+                throw error
+            })
+
+            frame.render(() => {
+                restore()
+
+                try {
+                    expect(scheduled).toHaveLength(1)
+                    expect(scheduled[0]).toThrow(error)
+                    resolve()
+                } catch (assertionError) {
+                    reject(assertionError)
+                }
+            })
+        }).finally(restore)
+    })
 })
